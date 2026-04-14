@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 380px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #1a1a1a;
+      color: #e0e0e0;
+      padding: 16px;
+    }
+    h1 { font-size: 16px; margin-bottom: 4px; color: #fff; }
+    .subtitle { font-size: 11px; color: #888; margin-bottom: 12px; }
+    .section { margin-bottom: 14px; }
+    .section-title {
+      font-size: 12px; color: #aaa; margin-bottom: 6px;
+      text-transform: uppercase; letter-spacing: 0.5px;
+    }
+    .field { margin-bottom: 10px; }
+    label { display: block; font-size: 12px; color: #aaa; margin-bottom: 4px; }
+    input[type="number"] {
+      width: 100%; padding: 8px 10px; background: #2a2a2a;
+      border: 1px solid #444; border-radius: 6px; color: #fff; font-size: 14px;
+    }
+    input[type="number"]:focus { outline: none; border-color: #0095f6; }
+    .row { display: flex; gap: 10px; }
+    .row .field { flex: 1; }
+    .info-box {
+      background: #2a2a2a; border-radius: 6px; padding: 10px;
+      margin-bottom: 10px; font-size: 11px; line-height: 1.5; color: #999;
+    }
+    .info-box strong { color: #ccc; }
+    .btn {
+      width: 100%; padding: 10px; border: none; border-radius: 8px;
+      font-size: 13px; font-weight: 600; cursor: pointer; transition: background 0.2s;
+      margin-bottom: 6px;
+    }
+    .btn:disabled { background: #444; color: #888; cursor: not-allowed; }
+    .btn-blue { background: #0095f6; color: #fff; }
+    .btn-blue:hover:not(:disabled) { background: #0081d6; }
+    .btn-red { background: #e0245e; color: #fff; }
+    .btn-red:hover:not(:disabled) { background: #c01e50; }
+    .btn-green { background: #17bf63; color: #fff; }
+    .btn-green:hover:not(:disabled) { background: #12a354; }
+    .btn-outline {
+      background: transparent; color: #888; border: 1px solid #444;
+    }
+    .btn-outline:hover:not(:disabled) { border-color: #888; color: #ccc; }
+    .collected-box {
+      background: #2a2a2a; border-radius: 6px; padding: 12px;
+      margin-bottom: 10px; text-align: center;
+    }
+    .collected-count { font-size: 28px; font-weight: 700; color: #0095f6; }
+    .collected-label { font-size: 11px; color: #888; margin-top: 2px; }
+    .stat-row { display: flex; justify-content: space-between; }
+    .stat-label { color: #888; font-size: 12px; }
+    .stat-value { color: #fff; font-weight: 600; font-size: 12px; }
+    .stat-value.removed { color: #e0245e; }
+    .stat-value.scanned { color: #0095f6; }
+    .stat-value.skipped { color: #17bf63; }
+    #status {
+      margin-top: 10px; padding: 10px; background: #2a2a2a;
+      border-radius: 6px; font-size: 12px; line-height: 1.6; display: none;
+    }
+    #status.visible { display: block; }
+    #log {
+      margin-top: 10px; max-height: 120px; overflow-y: auto;
+      font-size: 11px; color: #777; line-height: 1.5;
+      border-top: 1px solid #333; padding-top: 8px;
+    }
+    #log div { padding: 1px 0; }
+    #log .log-remove { color: #e0245e; }
+    #log .log-skip { color: #17bf63; }
+    #log .log-decoy { color: #f5a623; }
+    #log .log-info { color: #0095f6; }
+    .phase-indicator {
+      display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+      margin-right: 6px; vertical-align: middle;
+    }
+    .phase-idle { background: #444; }
+    .phase-collecting { background: #0095f6; animation: pulse 1.5s infinite; }
+    .phase-cleaning { background: #e0245e; animation: pulse 1.5s infinite; }
+    .phase-paused { background: #f5a623; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+    .divider { border-top: 1px solid #333; margin: 14px 0; }
+  </style>
+</head>
+<body>
+  <h1>Threads Follower Cleaner</h1>
+  <p class="subtitle">Collect followers while you scroll, clean up later</p>
+
+  <!-- Phase 1: Collection -->
+  <div class="section">
+    <div class="section-title"><span class="phase-indicator phase-idle" id="collectIndicator"></span>Step 1: Collect</div>
+    <div class="info-box">
+      Open your follower list on Threads and scroll through it.
+      The extension watches and collects usernames automatically.
+      Only followers you don't follow back are collected.
+    </div>
+    <button class="btn btn-blue" id="collectBtn" disabled>Start Collecting</button>
+  </div>
+
+  <div class="collected-box">
+    <div class="collected-count" id="collectedCount">0</div>
+    <div class="collected-label">followers collected (not followed back)</div>
+    <div class="collected-label" id="skippedInfo" style="color:#17bf63"></div>
+    <div class="collected-label" id="verifiedInfo" style="color:#0095f6"></div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- Phase 2: Cleaning -->
+  <div class="section">
+    <div class="section-title"><span class="phase-indicator phase-idle" id="cleanIndicator"></span>Step 2: Clean</div>
+    <div class="field">
+      <label>Remove followers with fewer than X followers</label>
+      <input type="number" id="minFollowers" value="10" min="1" max="10000">
+    </div>
+    <div class="field">
+      <label>Profiles between human actions (1-5)</label>
+      <input type="number" id="batchSize" value="1" min="1" max="5">
+    </div>
+    <div class="field" style="display:flex;align-items:center;gap:8px">
+      <input type="checkbox" id="removeInactive" checked style="width:auto;accent-color:#e0245e">
+      <label for="removeInactive" style="margin:0;cursor:pointer">Remove inactive profiles (no threads + no replies)</label>
+    </div>
+    <div class="field" style="display:flex;align-items:center;gap:8px">
+      <input type="checkbox" id="removePrivate" checked style="width:auto;accent-color:#e0245e">
+      <label for="removePrivate" style="margin:0;cursor:pointer">Remove private profiles</label>
+    </div>
+    <button class="btn btn-green" id="cleanBtn" disabled>Start Cleaning</button>
+  </div>
+
+  <button class="btn btn-outline" id="clearBtn">Clear collected list</button>
+
+  <div id="status">
+    <div class="stat-row">
+      <span class="stat-label">Scanned:</span>
+      <span class="stat-value scanned" id="scannedCount">0</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">Removed:</span>
+      <span class="stat-value removed" id="removedCount">0</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">Skipped:</span>
+      <span class="stat-value skipped" id="skippedCount">0</span>
+    </div>
+    <div class="stat-row" id="queueRow" style="display:none">
+      <span class="stat-label">Queue:</span>
+      <span class="stat-value" id="queueInfo">0 / 0</span>
+    </div>
+    <div id="log"></div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

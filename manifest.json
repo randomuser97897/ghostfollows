@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "Threads Follower Cleaner",
+  "version": "1.1.0",
+  "description": "Defensively remove low-follower-count followers from your Threads profile.",
+  "permissions": ["storage", "tabs", "alarms"],
+  "host_permissions": ["https://www.threads.com/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "48": "icon48.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.threads.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "icons": {
+    "48": "icon48.png"
+  }
+}
